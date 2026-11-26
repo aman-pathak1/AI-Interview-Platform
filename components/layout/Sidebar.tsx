@@ -32,7 +32,7 @@ export function Sidebar({ children }: { children?: React.ReactNode }) {
     { name: 'Overview', path: '/dashboard', icon: LayoutDashboard },
     { name: 'New Interview', path: '/interview/new', icon: Plus },
     { name: 'Interviews', path: '/history', icon: Users },
-    { name: 'Reports', path: '/reports/1', icon: FileText },
+    { name: 'Reports', path: '/reports', icon: FileText },
   ];
 
   const navItemsBottom = [
@@ -56,6 +56,12 @@ export function Sidebar({ children }: { children?: React.ReactNode }) {
       );
     })
   );
+
+  const isInterviewRoom = pathname?.startsWith('/interview/') && pathname !== '/interview/new';
+
+  if (isInterviewRoom) {
+    return <>{children}</>;
+  }
 
   return (
     <div className={styles.layout}>

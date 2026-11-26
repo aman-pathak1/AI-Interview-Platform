@@ -1,11 +1,14 @@
-import React from 'react';
-
 export default function Settings() {
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'center', alignItems: 'center' }}>
-      <div style={{ padding: 'var(--space-8)', border: '1px dashed var(--border-strong)', borderRadius: 'var(--radius-lg)', textAlign: 'center' }}>
-        <h2 style={{ fontSize: '14px', fontWeight: 500, marginBottom: 'var(--space-2)' }}>Settings</h2>
-        <p className="text-secondary" style={{ fontSize: '13px' }}>This module is currently under development.</p>
+    <div className="animate-fade-in" style={{ maxWidth: '640px' }}>
+      <h1 style={{ fontSize: '20px', fontWeight: 500, marginBottom: '8px' }}>Settings</h1>
+      <p className="text-secondary" style={{ fontSize: '14px', marginBottom: '24px' }}>
+        Runtime configuration is read from the backend <code>.env</code> file.
+      </p>
+      <div style={{ border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: '16px', fontSize: '13px' }}>
+        <p style={{ marginBottom: '8px' }}><strong>ASR provider:</strong> Groq Whisper (default)</p>
+        <p style={{ marginBottom: '8px' }}><strong>Interview length:</strong> 5 questions</p>
+        <p><strong>Supported resumes:</strong> PDF, DOCX, TXT (max 5MB)</p>
       </div>
     </div>
   );

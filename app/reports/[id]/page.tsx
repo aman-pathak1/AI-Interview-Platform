@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { TrendChart } from '../../../components/ui/TrendChart';
-import { apiClient, ReportResponse } from '../../../services/apiClient';
+import { apiClient, ReportResponse, SerAnalysis, EmotionTimelineEntry } from '../../../services/apiClient';
 import styles from './Report.module.css';
 
 export default function Report() {
@@ -49,7 +49,7 @@ export default function Report() {
       <div className="animate-fade-in" style={{ padding: 'var(--space-12)', textAlign: 'center' }}>
         <h2 style={{ color: '#dc2626', marginBottom: 'var(--space-4)' }}>Error Loading Report</h2>
         <p className="text-secondary">{error}</p>
-        <p className="text-tertiary" style={{ fontSize: '12px', marginTop: 'var(--space-2)' }}>Backend API is missing.</p>
+        <p className="text-tertiary" style={{ fontSize: '12px', marginTop: 'var(--space-2)' }}>Start an interview first, then open its report from History.</p>
       </div>
     );
   }
@@ -135,6 +135,68 @@ export default function Report() {
         </div>
       </div>
 
+      {/* ── Speech Emotion Recognition Results ───────────────────────────── */}
+      {report.serAnalysis && (
+        <div className={styles.serSection}>
+          <h2 className={styles.sectionTitle}>Speech Emotion Analysis</h2>
+
+          {/* Overall dominant emotion */}
+          <div className={styles.serOverallRow}>
+            <div>
+              <div className={styles.serOverallLabel}>Dominant Emotion Detected</div>
+              <div className={styles.serOverallBadge}
+                style={{ borderColor: report.serAnalysis.dominantColor }}>
+                <span className={styles.emotionDot}
+                  style={{ background: report.serAnalysis.dominantColor }} />
+                {report.serAnalysis.dominantEmotionOverall}
+              </div>
+              <p className={styles.serInsight}>{report.serAnalysis.overallInsight}</p>
+            </div>
+
+            {/* Emotion breakdown bars */}
+            <div className={styles.serBreakdownCol}>
+              <div className={styles.serBreakdownTitle}>Emotion Distribution</div>
+              {report.serAnalysis.emotionBreakdown.map((item) => (
+                <div key={item.emotion} className={styles.emotionBarRow}>
+                  <span className={styles.emotionBarLabel}>{item.emotion}</span>
+                  <div className={styles.emotionBarTrack}>
+                    <div
+                      className={styles.emotionBarFill}
+                      style={{ width: `${item.percentage}%`, background: item.color }}
+                    />
+                  </div>
+                  <span className={styles.emotionBarValue}>{item.percentage}%</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Per-question emotion timeline */}
+          <div>
+            <div className={styles.serBreakdownTitle} style={{ marginBottom: 'var(--space-4)' }}>
+              Emotion Timeline — Per Question
+            </div>
+            <div className={styles.emotionTimeline}>
+              {report.serAnalysis.emotionTimeline.map((entry) => (
+                <div key={entry.questionNumber} className={styles.timelineCard}>
+                  <div className={styles.timelineQNum}>Q{entry.questionNumber}</div>
+                  <div
+                    className={styles.timelineEmotionBadge}
+                    style={{ borderColor: entry.color, color: entry.color }}
+                  >
+                    <span className={styles.emotionDot} style={{ background: entry.color }} />
+                    {entry.emotion}
+                  </div>
+                  <div className={styles.timelineConf}>{entry.confidence.toFixed(1)}%</div>
+                  <div className={styles.timelineInsight}>{entry.insight}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ─────────────────────────────────────────────────────────────────── */}
+
       <div>
         <h2 className={styles.sectionTitle}>Question-by-Question Breakdown</h2>
         <div className={styles.accordion}>
@@ -177,14 +239,31 @@ export default function Report() {
                         <div className={styles.evidenceValue}>{q.speechAnalysis || 'Not available'}</div>
                       </div>
                       <div className={styles.evidenceBlock}>
-                        <div className={styles.evidenceLabel}>Emotion Analysis</div>
-                        <div className={styles.evidenceValue}>{q.emotionAnalysis || 'Not available'}</div>
+                        <div className={styles.evidenceLabel}>Emotion Analysis (SER)</div>
+                        <div className={styles.evidenceValue}>
+                          {q.serResult ? (
+                            <span>
+                              <span style={{
+                                display: 'inline-block', width: 8, height: 8,
+                                borderRadius: '50%', background: q.serResult.color,
+                                marginRight: 5, verticalAlign: 'middle',
+                              }} />
+                              {q.serResult.dominant_emotion} ({q.serResult.confidence.toFixed(1)}% confidence)
+                            </span>
+                          ) : (q.emotionAnalysis || 'Not available')}
+                        </div>
                       </div>
                       <div className={styles.evidenceBlock}>
                         <div className={styles.evidenceLabel}>Communication Signals</div>
                         <div className={styles.evidenceValue}>{q.communicationSignals || 'Not available'}</div>
                       </div>
                     </div>
+                    {q.serResult && (
+                      <div className={styles.serQuestionInsight}>
+                        <span className={styles.serInsightLabel}>SER Insight: </span>
+                        {q.serResult.insight}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

@@ -19,7 +19,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   const actions = [
     { id: 'new', name: 'Start New Interview', icon: Plus, path: '/interview/new' },
     { id: 'interviews', name: 'View Interviews', icon: Users, path: '/history' },
-    { id: 'reports', name: 'View Reports', icon: FileText, path: '/reports/1' },
+    { id: 'reports', name: 'View Reports', icon: FileText, path: '/reports' },
     { id: 'settings', name: 'Settings', icon: Settings, path: '/settings' },
     { id: 'resources', name: 'Resources', icon: BookOpen, path: '/resources' },
   ];
@@ -43,6 +43,8 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isOpen) return;
+
+      if (!filteredActions.length) return;
 
       if (e.key === 'ArrowDown') {
         e.preventDefault();

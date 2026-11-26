@@ -103,12 +103,13 @@ export default function InterviewHistory() {
 
   const totalPages = Math.ceil(filteredAndSortedData.length / itemsPerPage);
   
-  // Enforce page bounds after filter changes
-  if (currentPage > totalPages && totalPages > 0) {
-    setCurrentPage(totalPages);
-  } else if (totalPages === 0 && currentPage !== 1) {
-    setCurrentPage(1);
-  }
+  React.useEffect(() => {
+    if (currentPage > totalPages && totalPages > 0) {
+      setCurrentPage(totalPages);
+    } else if (totalPages === 0 && currentPage !== 1) {
+      setCurrentPage(1);
+    }
+  }, [currentPage, totalPages]);
 
   const paginatedData = filteredAndSortedData.slice(
     (currentPage - 1) * itemsPerPage,
@@ -240,7 +241,7 @@ export default function InterviewHistory() {
               <tr>
                 <td colSpan={7} className={styles.emptyState} style={{ color: '#dc2626' }}>
                    {error}<br/>
-                   <span style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>Backend API is missing.</span>
+                   <span style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>Make sure the FastAPI server is running on port 8000.</span>
                 </td>
               </tr>
             ) : paginatedData.length > 0 ? (

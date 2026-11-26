@@ -1,85 +1,250 @@
-import { useState, useEffect } from 'react';
+
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useWebSocket } from './useWebSocket';
-import { InterviewState, QuestionPayload, TranscriptPayload } from '../services/interviewSocket';
-import { useNavigate } from 'react-router-dom';
+import {
+  InterviewState,
+  QuestionPayload,
+  TranscriptPayload,
+  EmotionUpdatePayload,
+  FaceMonitorPayload
+} from '../services/interviewSocket';
+import { useRouter } from 'next/navigation';
 
 export function useInterview(sessionId: string) {
-  const { status, lastEvent, sendAudio, sendVideo } = useWebSocket(sessionId);
-  const navigate = useNavigate();
+  const {
+    status,
+    lastEvent,
+    sendAudio,
+    sendVideo,
+    sendNextQuestion,
+    sendEnd
+  } = useWebSocket(sessionId);
 
-  const [interviewState, setInterviewState] = useState<InterviewState>('setup');
-  const [currentQuestion, setCurrentQuestion] = useState<QuestionPayload | null>(null);
-  const [transcript, setTranscript] = useState<TranscriptPayload[]>([]);
-  const [timeRemaining, setTimeRemaining] = useState<number>(45 * 60); // 45 minutes
+  const router = useRouter();
 
-  // Handle incoming WS events
+  const [interviewState, setInterviewState] =
+    useState<InterviewState>('setup');
+
+  const [currentQuestion, setCurrentQuestion] =
+    useState<QuestionPayload | null>(null);
+
+  const [transcript, setTranscript] =
+    useState<TranscriptPayload[]>([]);
+
+  const [emotionData, setEmotionData] =
+    useState<EmotionUpdatePayload | null>(null);
+
+  const [faceMonitorData, setFaceMonitorData] =
+    useState<FaceMonitorPayload | null>(null);
+
+  const [timeRemaining, setTimeRemaining] =
+    useState<number>(45 * 60);
+
+  const candidateAnswerRef = useRef('');
+  const nextQuestionPendingRef = useRef(false);
+  const processedCommandRef = useRef(false);
+  const interviewStateRef = useRef<InterviewState>('setup');
+
+  const updateInterviewState = useCallback((state: InterviewState) => {
+    interviewStateRef.current = state;
+    setInterviewState(state);
+  }, []);
+
+  const hasNextQuestionCommand = (value: string) =>
+    /\bnext\s+question\b[\s.!?,;:]*$/i.test(value);
+
+  const removeNextQuestionCommand = (value: string) =>
+    value.replace(/\bnext\s+question\b[\s.!?,;:]*$/i, '').trim();
+
+  const updateCandidateTranscript = useCallback(
+    (payload: TranscriptPayload, text: string, isFinal: boolean) => {
+      setTranscript(prev => {
+        const updated = [...prev];
+        const lastIndex = updated.length - 1;
+        const last = updated[lastIndex];
+
+        if (last && last.speaker === 'candidate') {
+          updated[lastIndex] = { ...payload, text, isFinal };
+          return updated;
+        }
+
+        return [...updated, { ...payload, text, isFinal }];
+      });
+    },
+    []
+  );
+
   useEffect(() => {
     if (!lastEvent) return;
 
     switch (lastEvent.event) {
+      case 'connected':
+        break;
+
       case 'question':
-      case 'next_question':
-        setCurrentQuestion(lastEvent.payload);
-        setInterviewState('listening');
+      case 'next_question': {
+        const question = lastEvent.payload as QuestionPayload;
+        if (!question) break;
+
+        setCurrentQuestion(question);
+        candidateAnswerRef.current = '';
+        nextQuestionPendingRef.current = false;
+        processedCommandRef.current = false;
+        updateInterviewState('listening');
         break;
-      case 'transcript_update':
-        setTranscript(prev => {
-          // If it's not final, we replace the last transcript from the same speaker, else we append
-          const p = lastEvent.payload;
-          const newTranscript = [...prev];
-          const last = newTranscript[newTranscript.length - 1];
-          if (last && last.speaker === p.speaker && !last.isFinal) {
-            newTranscript[newTranscript.length - 1] = p;
-          } else {
-            newTranscript.push(p);
+      }
+
+      case 'transcript_update': {
+        const payload = lastEvent.payload as TranscriptPayload;
+        if (!payload || !payload.text?.trim()) break;
+
+        const text = payload.text.trim();
+
+        if (payload.speaker === 'candidate') {
+          if (nextQuestionPendingRef.current) break;
+
+          if (!payload.isFinal) {
+            const preview = [
+              candidateAnswerRef.current,
+              text
+            ].filter(Boolean).join(' ').trim();
+
+            updateCandidateTranscript(payload, preview, false);
+            break;
           }
-          return newTranscript;
-        });
+
+          const combined = [
+            candidateAnswerRef.current,
+            text
+          ].filter(Boolean).join(' ').trim();
+
+          candidateAnswerRef.current = combined;
+
+          if (
+            hasNextQuestionCommand(combined) &&
+            !processedCommandRef.current &&
+            interviewStateRef.current !== 'completed'
+          ) {
+            processedCommandRef.current = true;
+            nextQuestionPendingRef.current = true;
+
+            const answerWithoutCommand =
+              removeNextQuestionCommand(combined);
+
+            candidateAnswerRef.current = answerWithoutCommand;
+
+            updateCandidateTranscript(
+              payload,
+              answerWithoutCommand,
+              true
+            );
+
+            sendNextQuestion();
+            break;
+          }
+
+          updateCandidateTranscript(payload, combined, true);
+          break;
+        }
+
+        if (payload.speaker === 'ai') {
+          setTranscript(prev => [
+            ...prev,
+            { ...payload, text, isFinal: true }
+          ]);
+        }
+
         break;
+      }
+
       case 'analysis':
-        setInterviewState('processing');
+        updateInterviewState('processing');
         break;
+
       case 'evaluation_result':
-        setInterviewState('evaluating');
-        // Let evaluation stay on screen for a bit before next question
+        updateInterviewState('evaluating');
         break;
+
+      case 'emotion_update': {
+        const emotion = lastEvent.payload as EmotionUpdatePayload;
+        if (emotion) setEmotionData(emotion);
+        break;
+      }
+
+      case 'face_monitor': {
+        const faceData = lastEvent.payload as FaceMonitorPayload;
+        if (faceData) setFaceMonitorData(faceData);
+        break;
+      }
+
       case 'completed':
-        setInterviewState('completed');
-        navigate(`/reports/${sessionId}`);
+        updateInterviewState('completed');
+        router.push(`/reports/${sessionId}`);
         break;
+
       case 'error':
-        // gracefully handle error without freezing
-        console.error('Interview Error Payload:', lastEvent.payload);
+        console.error('Interview error:', lastEvent.payload);
+        nextQuestionPendingRef.current = false;
+        processedCommandRef.current = false;
         break;
     }
-  }, [lastEvent, navigate, sessionId]);
+  }, [
+    lastEvent,
+    router,
+    sessionId,
+    sendNextQuestion,
+    updateInterviewState,
+    updateCandidateTranscript
+  ]);
 
-  // Timer logic
   useEffect(() => {
-    if (status !== 'connected' || interviewState === 'completed') return;
-    
+    if (status !== 'connected' || interviewState === 'completed') {
+      return;
+    }
+
     const interval = setInterval(() => {
       setTimeRemaining(prev => Math.max(0, prev - 1));
     }, 1000);
+
     return () => clearInterval(interval);
   }, [status, interviewState]);
 
-  // Formatting time
-  const formattedTime = `${String(Math.floor(timeRemaining / 60)).padStart(2, '0')}:${String(timeRemaining % 60).padStart(2, '0')}`;
+  const formattedTime = `${String(
+    Math.floor(timeRemaining / 60)
+  ).padStart(2, '0')}:${String(
+    timeRemaining % 60
+  ).padStart(2, '0')}`;
 
-  const endInterview = () => {
-    setInterviewState('completed');
-    navigate(`/reports/${sessionId}`);
-  };
+  const requestNextQuestion = useCallback(() => {
+    if (
+      interviewStateRef.current === 'completed' ||
+      nextQuestionPendingRef.current
+    ) {
+      return;
+    }
+
+    nextQuestionPendingRef.current = true;
+    processedCommandRef.current = true;
+    sendNextQuestion();
+  }, [sendNextQuestion]);
+
+  const endInterview = useCallback(() => {
+    sendEnd();
+    updateInterviewState('completed');
+    router.push(`/reports/${sessionId}`);
+  }, [sendEnd, router, sessionId, updateInterviewState]);
 
   return {
     status,
     interviewState,
     currentQuestion,
     transcript,
+    emotionData,
+    faceMonitorData,
     formattedTime,
     sendAudio,
     sendVideo,
+    requestNextQuestion,
     endInterview
   };
 }

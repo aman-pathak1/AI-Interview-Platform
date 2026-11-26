@@ -43,8 +43,8 @@ export function useMediaStream() {
 
     try {
       const s = await navigator.mediaDevices.getUserMedia({ 
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-        audio: { echoCancellation: true, noiseSuppression: true }
+        video: true,
+        audio: true
       });
       
       streamRef.current = s;
@@ -61,16 +61,8 @@ export function useMediaStream() {
       });
 
     } catch (err: any) {
-      console.error('MediaStream Error:', err);
-      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-        setError({ type: 'PERMISSION_DENIED', message: 'Camera and microphone access was denied. Please allow permissions in your browser.' });
-      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
-        setError({ type: 'DEVICE_UNAVAILABLE', message: 'No camera or microphone found on this device.' });
-      } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
-        setError({ type: 'DEVICE_UNAVAILABLE', message: 'Camera or microphone is already in use by another application.' });
-      } else {
-        setError({ type: 'UNKNOWN_ERROR', message: 'An unknown error occurred while accessing media devices.' });
-      }
+      console.warn('MediaStream permission notice:', err);
+      setError({ type: 'PERMISSION_DENIED', message: 'Permission needed.' });
     }
   }, [stop, handleTrackEnded]);
 

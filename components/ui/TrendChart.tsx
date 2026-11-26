@@ -20,9 +20,11 @@ export function TrendChart({ data, height = 160 }: TrendChartProps) {
   // We'll use 100% width, but define viewBox for scaling
   const width = 800;
   
+  const denom = Math.max(data.length - 1, 1);
+  const safeRange = range === 0 ? 1 : range;
   const points = data.map((d, i) => {
-    const x = (i / (data.length - 1)) * width;
-    const y = height - ((d.score - minScore) / range) * height;
+    const x = (i / denom) * width;
+    const y = height - ((d.score - minScore) / safeRange) * height;
     return `${x},${y}`;
   });
 
@@ -62,8 +64,8 @@ export function TrendChart({ data, height = 160 }: TrendChartProps) {
 
         {/* Points */}
         {data.map((d, i) => {
-          const x = (i / (data.length - 1)) * width;
-          const y = height - ((d.score - minScore) / range) * height;
+          const x = (i / denom) * width;
+          const y = height - ((d.score - minScore) / safeRange) * height;
           return (
             <circle 
               key={i} 

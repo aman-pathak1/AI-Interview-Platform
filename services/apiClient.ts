@@ -16,6 +16,35 @@ export interface InterviewStartResponse {
   websocketUrl: string;
 }
 
+export interface EmotionScore {
+  emotion: string;
+  score: number;
+}
+
+export interface EmotionTimelineEntry {
+  questionNumber: number;
+  emotion: string;
+  confidence: number;
+  color: string;
+  insight: string;
+  scores: EmotionScore[];
+}
+
+export interface EmotionBreakdownEntry {
+  emotion: string;
+  count: number;
+  percentage: number;
+  color: string;
+}
+
+export interface SerAnalysis {
+  dominantEmotionOverall: string;
+  dominantColor: string;
+  emotionTimeline: EmotionTimelineEntry[];
+  emotionBreakdown: EmotionBreakdownEntry[];
+  overallInsight: string;
+}
+
 export interface ReportResponse {
   sessionId: string;
   role: string;
@@ -27,6 +56,7 @@ export interface ReportResponse {
   recommendations: string[]; // Adding based on UI requirement, updating contract.
   breakdown: { label: string; score: number }[];
   scoreProgression: { date: string; score: number }[];
+  serAnalysis?: SerAnalysis;
   questions: {
     id: string;
     number: number;
@@ -39,6 +69,13 @@ export interface ReportResponse {
     speechAnalysis?: string;
     emotionAnalysis?: string;
     communicationSignals?: string;
+    serResult?: {
+      dominant_emotion: string;
+      confidence: number;
+      color: string;
+      insight: string;
+      scores: EmotionScore[];
+    };
   }[];
 }
 

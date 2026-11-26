@@ -12,3 +12,7 @@ langchain-chroma
 langchain-huggingface
 sentence-transformers
 huggingface_hub
+groq
+httpx
+deepface
+opencv-python-headless

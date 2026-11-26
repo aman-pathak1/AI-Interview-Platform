@@ -1,9 +1,15 @@
+
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { InterviewSocketService, WebSocketStatus, InterviewEvent } from '../services/interviewSocket';
+import {
+  InterviewSocketService,
+  WebSocketStatus,
+  InterviewEvent
+} from '../services/interviewSocket';
 
 export function useWebSocket(sessionId: string) {
   const [status, setStatus] = useState<WebSocketStatus>('connecting');
   const [lastEvent, setLastEvent] = useState<InterviewEvent | null>(null);
+
   const serviceRef = useRef<InterviewSocketService | null>(null);
 
   useEffect(() => {
@@ -20,6 +26,7 @@ export function useWebSocket(sessionId: string) {
 
     return () => {
       service.disconnect();
+      serviceRef.current = null;
     };
   }, [sessionId]);
 
@@ -31,5 +38,20 @@ export function useWebSocket(sessionId: string) {
     serviceRef.current?.sendVideoFrame(data);
   }, []);
 
-  return { status, lastEvent, sendAudio, sendVideo };
+  const sendNextQuestion = useCallback(() => {
+    serviceRef.current?.sendNextQuestion();
+  }, []);
+
+  const sendEnd = useCallback(() => {
+    serviceRef.current?.sendEnd();
+  }, []);
+
+  return {
+    status,
+    lastEvent,
+    sendAudio,
+    sendVideo,
+    sendNextQuestion,
+    sendEnd
+  };
 }

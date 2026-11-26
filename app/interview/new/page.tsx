@@ -66,7 +66,9 @@ export default function NewInterview() {
       'text/plain'
     ];
     
-    if (!validTypes.includes(selectedFile.type)) {
+    const ext = selectedFile.name.split('.').pop()?.toLowerCase();
+    const validExt = ['pdf', 'docx', 'txt'];
+    if (!validTypes.includes(selectedFile.type) && !validExt.includes(ext || '')) {
       setErrorMsg('Invalid file type. Please upload a PDF, DOCX, or TXT.');
       return;
     }
